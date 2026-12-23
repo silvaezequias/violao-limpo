@@ -1,0 +1,8 @@
+# ajustes e gravacoes pessoais
+config.ini
+erros.txt
+*.f32
+*.wav
+# gerados
+*.exe
+v1/

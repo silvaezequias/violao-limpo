@@ -1,0 +1,1 @@
+cd "$(dirname "$0")/.."; /c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe -nologo -codepage:65001 -unsafe -platform:x64 -optimize '-out:tests\dsptest.exe' 'src\Wasapi.cs' 'src\Dsp.cs' 'src\Engine.cs' 'src\Timeline.cs' 'tests\DspTest.cs' && ./tests/dsptest.exe tests/ruido_raw1.f32

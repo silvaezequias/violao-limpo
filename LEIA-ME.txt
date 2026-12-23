@@ -1,0 +1,14 @@
+VIOLÃO LIMPO 2
+
+ENTRADAS: cada instrumento ou microfone é um cartão. Clique no desenho para abrir as configurações dele.
+ - Me ouvir: escuta aquela entrada ao vivo no fone.   - Gravar: ela vira uma faixa quando você gravar.
+ - Adicionar microfone: inclui outra entrada.
+
+O MICROFONE NÃO GRAVAR O VIOLÃO: abra o microfone, ligue "Não captar o som de: Violão" e toque só o violão por 5 segundos, sem falar.
+
+GRAVAÇÃO: R grava e para, Espaço toca e para, S corta, Delete exclui, Ctrl+Z desfaz, Ctrl+rodinha dá zoom.
+ Arraste um trecho para mover; arraste a ponta para aparar. Tudo fica em Músicas\Violão Limpo, um WAV por faixa.
+
+LIBERAR A PLACA DE SOM: Preferências (engrenagem no topo) > Liberar a placa de som.
+
+Para recompilar: compilar.bat. Testes: tests/testar.sh (filtros) e tests/motor.sh (gravação).
