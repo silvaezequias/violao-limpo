@@ -128,9 +128,10 @@ namespace ViolaoLimpo
         {
             var r = new List<Cable>(); foreach (var m in mics)
             {
-                string k = m.Maker.ToLowerInvariant(); if (!k.Contains("vb-audio") || !k.Contains("cable")) continue; DeviceInfo o = null;
+                string k = m.Maker.ToLowerInvariant(); bool vac = k.Contains("virtual audio cable"); if (!vac && !(k.Contains("vb-audio") && k.Contains("cable"))) continue; DeviceInfo o = null;
+                if (vac && mics.FindAll(x => x.Parent == m.Parent).Count > 1) continue; // VAC completo: varias linhas no mesmo aparelho, nao da para saber o par
                 foreach (var x in outs) if (x.Parent == m.Parent && x.Parent != "" && (o == null || o.Short.Contains("16"))) o = x; if (o == null) continue;
-                string n = m.Short.ToLowerInvariant(); r.Add(new Cable { Mic = m.Id, Out = o.Id, Name = m.Short, Full = m.Name, Fresh = n.Contains("cable") && n.Contains("output") });
+                string n = m.Short.ToLowerInvariant(); r.Add(new Cable { Mic = m.Id, Out = o.Id, Name = m.Short, Full = m.Name, Fresh = vac ? n.StartsWith("line ") : n.Contains("cable") && n.Contains("output") });
             }
             return r;
         }

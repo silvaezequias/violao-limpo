@@ -4,7 +4,7 @@ static class T { static int bad=0; static void Ok(bool c,string m){Console.Write
  static List<long> Clicks(WavMap w,long off,long len){ var r=new List<long>(); for(long i=0;i<len;i++) if(Math.Abs(w.At(off+i,0))>0.1){ r.Add(i); i+=12000; } return r; }
  [MTAThread] static int Main(string[] a){
   string dir=Path.Combine(a[0],"proj"); if(Directory.Exists(dir)) Directory.Delete(dir,true); Directory.CreateDirectory(dir);
-  var ins=Devices.List(true); var v=ins.First(x=>x.Name.StartsWith("Viol")); var cm=ins.First(x=>x.Name.Contains("VB-Audio")); var outs=Devices.List(false); var co=outs.First(x=>x.Name.StartsWith(a.Length>1?a[1]:"CABLE Input"));
+  var ins=Devices.List(true); var v=ins.First(x=>x.Name.StartsWith(a.Length>2?a[2]:"Viol")&&!x.Maker.Contains("VB-Audio")); var cm=ins.First(x=>x.Name.Contains("VB-Audio")); var outs=Devices.List(false); var co=outs.First(x=>x.Name.StartsWith(a.Length>1?a[1]:"CABLE Input"));
   var cb=Devices.Cables(ins,outs); foreach(var c in cb) Console.WriteLine("  cabo: "+c.Full+" <- "+outs.First(x=>x.Id==c.Out).Name+" de fabrica="+c.Fresh); Ok(cb.Count>0&&outs.First(x=>x.Id==cb[0].Out).Name.StartsWith("CABLE Input"),"acha o cabo e a ponta certa"); Devices.Rename(cb[0].Mic,cb[0].Name); Ok(Devices.List(true).First(x=>x.Id==cb[0].Mic).Name==cb[0].Full,"grava o nome (o mesmo que ja estava)");
   File.Delete(Path.Combine(a[0],"mix.wav")); // metronomo de teste
   var rc=new Recorder(Path.Combine(dir,"base.wav")); var l=new float[4800]; for(int k=0;k<100;k++){ Array.Clear(l,0,4800); if(k%5==0) for(int i=0;i<200;i++) l[i]=(float)(0.6*Math.Sin(i*0.4)); rc.WaitRoom(); rc.Write(l,l,4800); } rc.Finish();

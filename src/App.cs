@@ -18,7 +18,7 @@ using System.Windows.Threading;
 
 [assembly: AssemblyTitle("Violão Limpo")]
 [assembly: AssemblyProduct("Violão Limpo")]
-[assembly: AssemblyVersion("2.2.0.0")]
+[assembly: AssemblyVersion("2.2.1.0")]
 
 namespace ViolaoLimpo
 {
@@ -196,7 +196,7 @@ namespace ViolaoLimpo
         void ApplyChans(bool all)
         {
             foreach (var k in chans.Keys.ToArray()) if (all || !on || chans[k].Failed || Chan(k) == null || ins.All(i => i.Canal != k)) { chans[k].Stop(); chans.Remove(k); }
-            var d = OutDev(); if (on) foreach (var k in ins.Select(i => i.Canal).Distinct()) { var c = Chan(k); if (c == null || chans.ContainsKey(k) || (d != null && d.Id == c.Out && !testing)) continue; var o = new Output(c.Out, false, true, Buf); if (testing) o.Gain = 0; try { o.Start(); chans[k] = o; } catch (Exception e) { Note("Canal " + c.Name + ": " + e.Message); } }
+            var d = OutDev(); if (on) foreach (var k in ins.Select(i => i.Canal).Distinct()) { var c = Chan(k); if (c == null || chans.ContainsKey(k) || (d != null && d.Id == c.Out && !testing)) continue; var o = new Output(c.Out, false, true, 480); /* 10 ms: com menos, o VAC deixa pequenos vazios */ if (testing) o.Gain = 0; try { o.Start(); chans[k] = o; } catch (Exception e) { Note("Canal " + c.Name + ": " + e.Message); } }
             Connect(); foreach (var i in ins) ChanText(i);
         }
         void WatchCables() // de tempos em tempos: cabo novo instalado, cabo que voltou, canal esperando
@@ -234,8 +234,9 @@ namespace ViolaoLimpo
             else if (i.Canal != "") L("O cabo deste canal não está mais no Windows. Escolha outro abaixo ou crie um novo.");
             if (wait != "")
             {
-                H("Falta um cabo para \"" + wait + "\""); L("Cada canal separado usa um cabo virtual do Windows, e todos os seus já têm dono. Instale mais cabos uma vez só: cada pacote da VB-Audio (A+B ou C+D) traz dois."); L("1. Baixe o pacote no site oficial. O valor é você quem define.\n2. Extraia, abra o instalador como administrador e reinicie o PC.\n3. Abra o Violão Limpo: o canal fica pronto sozinho, já com esse nome.");
-                var site = new Button { Content = "Abrir o site da VB-Audio", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 8) }; site.SetResourceReference(FrameworkElement.StyleProperty, "Main"); site.Click += delegate { Process.Start("https://vb-audio.com/Cable/"); }; body.Children.Add(site); var no = new Button { Content = "Desistir deste canal", HorizontalAlignment = HorizontalAlignment.Left }; no.Click += delegate { cfg.Set(P(i, "canalnovo"), ""); cfg.Save(); ChanText(i); ShowChannel(i, null); }; body.Children.Add(no);
+                H("Falta um cabo para \"" + wait + "\""); L("Cada canal separado usa um cabo virtual do Windows, e todos os seus já têm dono. Instale mais um, uma vez só:"); L("Virtual Audio Cable Lite: um cabo a mais, grátis para uso pessoal em casa.\nVB-Audio A+B ou C+D: dois cabos cada, com doação no valor que você definir.\n\nBaixe, extraia e abra o instalador como administrador. Se ele pedir, reinicie o PC. Depois o canal fica pronto sozinho, já com esse nome.");
+                var vac = new Button { Content = "Abrir o site do VAC Lite", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 2) }; vac.SetResourceReference(FrameworkElement.StyleProperty, "Main"); vac.Click += delegate { Process.Start("https://vac.muzychenko.net/en/download.htm"); }; body.Children.Add(vac);
+                var site = new Button { Content = "Abrir o site da VB-Audio", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 8) }; site.Click += delegate { Process.Start("https://vb-audio.com/Cable/"); }; body.Children.Add(site); var no = new Button { Content = "Desistir deste canal", HorizontalAlignment = HorizontalAlignment.Left }; no.Click += delegate { cfg.Set(P(i, "canalnovo"), ""); cfg.Save(); ChanText(i); ShowChannel(i, null); }; body.Children.Add(no);
             }
             else if (c == null) { L("O som limpo desta entrada vira um microfone para o Discord, OBS, WhatsApp e outros. Funciona mesmo com o Me ouvir desligado."); name(i.Name, "Criar canal", make); }
             var rest = cables.Where(x => x != c && ins.All(z => z.Device != x.Mic)).ToList(); if (rest.Count > 0) { H(c == null ? "Ou use um canal que já existe" : "Trocar de canal"); foreach (var r0 in rest) { var r = r0; string u = Users(r, i); var b = new Button { Content = r.Name + (u != "" ? "  (com " + u + ")" : "") }; b.SetResourceReference(FrameworkElement.StyleProperty, "Item"); b.Click += delegate { Send(i, r.Mic); ShowChannel(i, null); }; body.Children.Add(b); } }
@@ -403,7 +404,7 @@ namespace ViolaoLimpo
                 Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.High; var app = new Application(); Action<string> log = delegate(string s) { try { File.AppendAllText(Path.Combine(t < 0 ? here : a[t + 1], t < 0 ? "erros.txt" : "log.txt"), s + "\r\n"); } catch (IOException) { } };
                 app.DispatcherUnhandledException += delegate(object s, DispatcherUnhandledExceptionEventArgs e) { log("ERRO " + DateTime.Now + " " + e.Exception); if (t < 0) MessageBox.Show(e.Exception.Message, "Violão Limpo"); e.Handled = true; };
                 Config c; string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Violão Limpo"); if (t < 0) c = new Config(Path.Combine(here, "config.ini")); else { c = new Config(Path.Combine(a[t + 1], "config.ini")); root = Path.Combine(a[t + 1], "gravacoes"); }
-                var ui = new Ui(c, root, t >= 0); if (t >= 0) { ui.W.WindowStartupLocation = WindowStartupLocation.Manual; ui.W.Left = -20000; ui.W.ShowActivated = false; ui.W.ShowInTaskbar = false; if (a.Length > t + 2 && a[t + 2] == "afinador") TunerScript(ui, a[t + 1], log); else if (a.Length > t + 2 && a[t + 2] == "canal") ChanScript(ui, a[t + 1], log); else Script(ui, a[t + 1], log); }
+                var ui = new Ui(c, root, t >= 0); if (t >= 0) { ui.W.WindowStartupLocation = WindowStartupLocation.Manual; ui.W.Left = -20000; ui.W.ShowActivated = false; ui.W.ShowInTaskbar = false; if (a.Length > t + 2 && a[t + 2] == "afinador") TunerScript(ui, a[t + 1], log); else if (a.Length > t + 2 && a[t + 2] == "canal") ChanScript(ui, a[t + 1], log); else if (a.Length > t + 2 && a[t + 2] == "espera") Go(new List<KeyValuePair<double, Action>> { new KeyValuePair<double, Action>(2, delegate { log("antes: " + ui.Chans()); ui.TestChan(1); }), new KeyValuePair<double, Action>(2.5, delegate { ui.Shot(Path.Combine(a[t + 1], "espera.png")); ui.TestCable("Line 1"); }), new KeyValuePair<double, Action>(7, delegate { log("depois: " + ui.Chans()); ui.Shot(Path.Combine(a[t + 1], "chegou.png")); ui.W.Close(); }) }, log); else Script(ui, a[t + 1], log); }
                 ui.W.Loaded += delegate { ui.W.Dispatcher.BeginInvoke(new Action(ui.PowerOn), DispatcherPriority.ApplicationIdle); }; app.Run(ui.W);
             }
         }
