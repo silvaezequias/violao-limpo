@@ -97,7 +97,7 @@ namespace ViolaoLimpo
     public abstract class Sound
     {
         public const int Size = 65536, Mask = Size - 1; public readonly float[] L = new float[Size], R = new float[Size]; long w;
-        public volatile float BlockFrames = 128, AgeMs, Margin; public volatile bool Active, Hear, Send;
+        public volatile float BlockFrames = 128, AgeMs, Margin; public volatile bool Active, Hear;
         public long Written { get { return Volatile.Read(ref w); } }
         public void Write(float[] l, float[] r, int n) { long p = w; for (int i = 0; i < n; i++) { L[(p + i) & Mask] = l[i]; R[(p + i) & Mask] = r[i]; } Volatile.Write(ref w, p + n); }
     }
@@ -153,7 +153,7 @@ namespace ViolaoLimpo
                     long now = Stopwatch.GetTimestamp(); if (last != 0 && settled++ > 300 && (now - last) * 1.0 / Stopwatch.Frequency > (Exclusive ? 1.8 : 2.5) * per / w.Rate) Late++; last = now;
                     int n = per; if (!Exclusive) { int pad; Devices.Check(c.GetCurrentPadding(out pad), "continuar tocando"); n = (per * 1000L / w.Rate >= 6 ? per : 2 * per) - pad; if (n <= 0) continue; }
                     Devices.Check(rc.GetBuffer(n, out d), "continuar tocando"); BufferMs = (float)(1000 * (Exclusive ? 2.0 * per / w.Rate : (double)n / w.Rate + lat / 1e7));
-                    Array.Clear(l, 0, n); Array.Clear(r, 0, n); var fs = feeds; for (int i = 0; i < fs.Length; i++) fs[i].Mix(l, r, n, Cable ? fs[i].S.Send : fs[i].S.Hear);
+                    Array.Clear(l, 0, n); Array.Clear(r, 0, n); var fs = feeds; for (int i = 0; i < fs.Length; i++) fs[i].Mix(l, r, n, Cable || fs[i].S.Hear);
                     byte* q8 = (byte*)d; int ch = w.Channels, bs = w.Bits / 8; float pk = Peak;
                     for (int i = 0; i < n; i++)
                     {

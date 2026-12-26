@@ -6,6 +6,9 @@ ENTRADAS: cada instrumento ou microfone é um cartão. Clique no desenho para ab
 
 AFINADOR: botão Afinar no cartão do violão. Toque uma corda de cada vez e siga o ponteiro até o verde.
 
+CANAIS: o botão no pé de cada cartão manda a entrada para outros programas como um microfone, com o nome que você quiser.
+ Cada canal separado usa um cabo virtual da VB-Audio. Se faltar, o programa mostra como instalar e termina sozinho.
+
 O MICROFONE NÃO GRAVAR O VIOLÃO: abra o microfone, ligue "Não captar o som de: Violão" e toque só o violão por 5 segundos, sem falar.
 
 GRAVAÇÃO: R grava e para, Espaço toca e para, S corta, Delete exclui, Ctrl+Z desfaz, Ctrl+rodinha dá zoom.

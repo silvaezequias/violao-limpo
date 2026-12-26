@@ -15,7 +15,7 @@ Programa para Windows que tira o chiado do violão (ou de qualquer microfone), d
 - **Timbre:** graves, médios, agudos, compressor, abertura estéreo e reverb.
 - **Afinador** com seis afinações, que acha a corda sozinho e diz se é para apertar ou afrouxar.
 - **Libera a placa de som** quando você vai para outro programa.
-- **Microfone virtual** para Audacity, OBS e outros, usando o [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) (opcional).
+- **Canais para outros programas:** cada entrada pode virar um microfone separado, com o nome que você escolher, no Discord, OBS e outros. Cada canal usa um cabo do [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) (opcional; os pacotes A+B e C+D somam mais quatro).
 
 ## Como usar
 
@@ -31,6 +31,8 @@ Para o microfone não gravar o violão: abra o cartão do microfone, ligue **Nã
 ![Configurações de uma entrada](docs/configuracoes.png)
 
 ![Afinador](docs/afinador.png)
+
+![Um canal por entrada](docs/canais.png)
 
 | Tecla | Ação |
 | --- | --- |

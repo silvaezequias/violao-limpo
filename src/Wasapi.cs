@@ -64,7 +64,7 @@ namespace ViolaoLimpo
     interface IPropertyStore
     {
         [PreserveSig] int GetCount(out int n); [PreserveSig] int GetAt(int i, out PropKey k);
-        [PreserveSig] int GetValue(ref PropKey k, out PropVariant v);
+        [PreserveSig] int GetValue(ref PropKey k, out PropVariant v); [PreserveSig] int SetValue(ref PropKey k, ref PropVariant v); [PreserveSig] int Commit();
     }
 
     [ComImport, Guid("7ED4EE07-8E67-4CD4-8C1A-2B7A5987AD42"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -105,13 +105,35 @@ namespace ViolaoLimpo
 
     public class DeviceInfo
     {
-        public string Id, Name; public bool IsDefault;
+        public string Id, Name, Short = "", Maker = "", Parent = ""; public bool IsDefault; // Name = "Short (Maker)"
         public override string ToString() { return Name; }
     }
+
+    public class Cable { public string Mic, Out, Name, Full; public bool Fresh; } // Fresh: ainda com o nome de fabrica
 
     public static class Devices
     {
         [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropVariant v);
+
+        const string Desc = "a45c254e-df1c-4efd-8020-67d146a850e0", Dev = "b3f8fa53-0004-438e-9003-51a46e139bfc";
+        static string Text(IPropertyStore s, string g, int pid) { var k = new PropKey(g, pid); PropVariant v; if (s.GetValue(ref k, out v) != 0) return null; string t = v.Vt == 31 ? Marshal.PtrToStringUni(v.Ptr) : null; PropVariantClear(ref v); return t; }
+        // Troca o nome do aparelho no Windows, igual ao Painel de Som. Nao precisa de administrador.
+        public static void Rename(string id, string name)
+        {
+            IMMDevice d; Check(Enumerator().GetDevice(id, out d), "renomear o canal"); IPropertyStore s; Check(d.OpenPropertyStore(2, out s), "renomear o canal"); var k = new PropKey(Desc, 2); var v = new PropVariant { Vt = 31, Ptr = Marshal.StringToCoTaskMemUni(name) };
+            try { Check(s.SetValue(ref k, ref v), "renomear o canal"); Check(s.Commit(), "renomear o canal"); } finally { PropVariantClear(ref v); }
+        }
+        // Cabos virtuais: a ponta onde eu toco (Out) e o microfone que os outros programas enxergam (Mic).
+        public static List<Cable> Cables(List<DeviceInfo> mics, List<DeviceInfo> outs)
+        {
+            var r = new List<Cable>(); foreach (var m in mics)
+            {
+                string k = m.Maker.ToLowerInvariant(); if (!k.Contains("vb-audio") || !k.Contains("cable")) continue; DeviceInfo o = null;
+                foreach (var x in outs) if (x.Parent == m.Parent && x.Parent != "" && (o == null || o.Short.Contains("16"))) o = x; if (o == null) continue;
+                string n = m.Short.ToLowerInvariant(); r.Add(new Cable { Mic = m.Id, Out = o.Id, Name = m.Short, Full = m.Name, Fresh = n.Contains("cable") && n.Contains("output") });
+            }
+            return r;
+        }
 
         static IMMDeviceEnumerator Enumerator() { return (IMMDeviceEnumerator)new MMDeviceEnumeratorCo(); }
 
@@ -128,8 +150,7 @@ namespace ViolaoLimpo
                 IPropertyStore s;
                 if (d.OpenPropertyStore(0, out s) == 0)
                 {
-                    var k = new PropKey("a45c254e-df1c-4efd-8020-67d146a850e0", 14); PropVariant v;
-                    if (s.GetValue(ref k, out v) == 0) { if (v.Vt == 31) info.Name = Marshal.PtrToStringUni(v.Ptr); PropVariantClear(ref v); }
+                    info.Name = Text(s, Desc, 14) ?? info.Id; info.Short = Text(s, Desc, 2) ?? info.Name; info.Maker = Text(s, Dev, 6) ?? ""; info.Parent = Text(s, Dev, 2) ?? "";
                 }
                 r.Add(info);
             }
