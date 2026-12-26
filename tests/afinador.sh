@@ -1,0 +1,2 @@
+cd "$(dirname "$0")/.."; F=/c/Windows/Microsoft.NET/Framework64/v4.0.30319
+$F/csc.exe -nologo -nowarn:618 -codepage:65001 -unsafe -platform:x64 -optimize '-lib:C:\Windows\Microsoft.NET\Framework64\v4.0.30319\WPF' -r:PresentationFramework.dll -r:PresentationCore.dll -r:WindowsBase.dll -r:System.Xaml.dll '-out:tests\afinador.exe' 'src\Wasapi.cs' 'src\Dsp.cs' 'src\Engine.cs' 'src\Timeline.cs' 'src\Afinador.cs' 'tests\AfinadorTest.cs' && ./tests/afinador.exe "$@"

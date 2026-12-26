@@ -18,7 +18,7 @@ using System.Windows.Threading;
 
 [assembly: AssemblyTitle("Violão Limpo")]
 [assembly: AssemblyProduct("Violão Limpo")]
-[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.1.0.0")]
 
 namespace ViolaoLimpo
 {
@@ -72,8 +72,8 @@ namespace ViolaoLimpo
         // ---------- aparencia ----------
         void Theme()
         {
-            bool dark = cfg.Get("tema", "claro") == "escuro"; var names = new[] { "Bg", "Card", "Field", "Line", "Text", "Soft", "Accent", "OnAccent", "Rec" };
-            var v = dark ? new[] { "#12161D", "#1D232D", "#2B3340", "#434D5C", "#EEF2F8", "#A6B1C2", "#6C95FF", "#0E1420", "#E5455F" } : new[] { "#EAEEF4", "#FFFFFF", "#E9EDF3", "#CBD3DF", "#1A2130", "#586377", "#2457E6", "#FFFFFF", "#D42A47" };
+            bool dark = cfg.Get("tema", "claro") == "escuro"; var names = new[] { "Bg", "Card", "Field", "Line", "Text", "Soft", "Accent", "OnAccent", "Rec", "Good" };
+            var v = dark ? new[] { "#12161D", "#1D232D", "#2B3340", "#434D5C", "#EEF2F8", "#A6B1C2", "#6C95FF", "#0E1420", "#E5455F", "#3FBF7F" } : new[] { "#EAEEF4", "#FFFFFF", "#E9EDF3", "#CBD3DF", "#1A2130", "#586377", "#2457E6", "#FFFFFF", "#D42A47", "#1B8A53" };
             for (int i = 0; i < v.Length; i++) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(v[i])); b.Freeze(); Application.Current.Resources[names[i]] = b; }
         }
         static Color Col(string s) { return (Color)ColorConverter.ConvertFromString(s); }
@@ -124,6 +124,7 @@ namespace ViolaoLimpo
                 var i = x; var b = Xaml<Border>("Cartao.xaml"); Func<string, object> f = b.FindName; i.Card = b; i.Pic = new Picture { Kind = i.Kind, Tint = i.Tint, Width = 118, Height = 118 }; ((Button)f("Pic")).Content = i.Pic; i.TName = (TextBlock)f("Name"); i.TName.Text = i.Name; i.Info = (TextBlock)f("Info"); i.Hear = (ToggleButton)f("Hear"); i.Arm = (ToggleButton)f("Arm"); i.Vol = (Slider)f("Vol");
                 i.Hear.Tag = i.Vol.Tag = new SolidColorBrush(i.Tint); i.Arm.SetResourceReference(FrameworkElement.TagProperty, "Rec"); i.Hear.IsChecked = i.S.Hear; i.Arm.IsChecked = cfg.Yes(P(i, "gravar"), true); i.Vol.Value = V(i, "volume", 0);
                 foreach (var z in new[] { "Pic", "Gear" }) System.Windows.Automation.AutomationProperties.SetName((Button)f(z), "Configurar " + i.Name); System.Windows.Automation.AutomationProperties.SetName(i.Hear, "Ouvir " + i.Name); System.Windows.Automation.AutomationProperties.SetName(i.Arm, "Gravar " + i.Name); System.Windows.Automation.AutomationProperties.SetName(i.Vol, "Volume de " + i.Name);
+                ((StackPanel)f("TunePanel")).Visibility = i.Kind == "violao" ? Visibility.Visible : Visibility.Collapsed; System.Windows.Automation.AutomationProperties.SetName((Button)f("Tune"), "Afinar " + i.Name); ((Button)f("Tune")).Click += delegate { OpenTuner(i); };
                 ((Button)f("Pic")).Click += delegate { ShowInput(i); }; ((Button)f("Gear")).Click += delegate { ShowInput(i); }; i.Hear.ToolTip = "Escutar esta entrada no fone, ao vivo"; i.Arm.ToolTip = "Gravar esta entrada numa faixa própria";
                 i.Hear.Click += delegate { Set(i, "ouvir", i.Hear.IsChecked == true ? 1 : 0); }; i.Arm.Click += delegate { cfg.Set(P(i, "gravar"), i.Arm.IsChecked == true); }; i.Vol.ToolTip = "Volume. Duplo clique volta ao normal."; i.Vol.ValueChanged += delegate { Set(i, "volume", i.Vol.Value); }; i.Vol.PreviewMouseDoubleClick += delegate(object o, MouseButtonEventArgs e) { i.Vol.Value = 0; e.Handled = true; }; cards.Children.Add(b);
             }
@@ -187,6 +188,15 @@ namespace ViolaoLimpo
             var s = new Slider { Minimum = lo, Maximum = hi, Value = v, SmallChange = 1, LargeChange = (hi - lo) / 10, IsSnapToTickEnabled = true, TickFrequency = 1, ToolTip = "Duplo clique volta ao padrão", Tag = new SolidColorBrush(tint) }; System.Windows.Automation.AutomationProperties.SetName(s, name); var t = new TextBlock { TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center }; t.SetResourceReference(TextBlock.ForegroundProperty, "Soft"); Action show = delegate { t.Text = (lo < 0 && s.Value > 0 ? "+" : "") + s.Value.ToString("0") + unit; }; show();
             s.ValueChanged += delegate { show(); f(s.Value); }; s.PreviewMouseDoubleClick += delegate(object o, MouseButtonEventArgs e) { s.Value = def; e.Handled = true; }; Grid.SetColumn(s, 1); Grid.SetColumn(t, 2); g.Children.Add(new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center }); g.Children.Add(s); g.Children.Add(t); body.Children.Add(g); return s;
         }
+        // ---------- afinador ----------
+        TunerBox tuner; Input tuning; double testTone;
+        void OpenTuner(Input i)
+        {
+            if (tuner != null) return; CloseDrawer(); if (!on) PowerOn(); tuning = i; tuner = new TunerBox((int)cfg.Num("afinacao", 0), delegate(int n) { cfg.Set("afinacao", n); cfg.Save(); }, CloseTuner);
+            tuner.Read = delegate(float[] b) { if (testTone > 0) { for (int k = 0; k < b.Length; k++) { double p = 2 * Math.PI * testTone * k / 48000; b[k] = (float)(0.05 * Math.Sin(p) + 0.04 * Math.Sin(2 * p) + 0.02 * Math.Sin(3 * p)); } return true; } if (!tuning.S.Running) return false; tuning.S.Chain.CopyPlain(b); return true; };
+            tuner.Trouble = delegate { return tuning.Error != null ? tuning.Error : !tuning.S.Running ? "Esta entrada está desligada." : null; }; F<Grid>("Root").Children.Add(tuner.View); tuner.Close.Focus();
+        }
+        void CloseTuner() { if (tuner == null) return; F<Grid>("Root").Children.Remove(tuner.View); tuner = null; tuning = null; }
         static int Idx(IList<DeviceInfo> l, string id) { for (int i = 0; i < l.Count; i++) if (l[i].Id == id) return i; return -1; }
 
         void ShowInput(Input i)
@@ -221,7 +231,7 @@ namespace ViolaoLimpo
             Switch("Ouvir sem nenhum filtro (para comparar)", cfg.Yes(P(i, "original"), false), delegate(bool b) { Set(i, "original", b ? 1 : 0); });
 
             H("Mais opções"); L("Nome"); var tb = new TextBox { Text = i.Name, MaxLength = 28, Margin = new Thickness(0, 0, 0, 12) }; body.Children.Add(tb); tb.TextChanged += delegate { var s = tb.Text.Trim(); if (s == "") return; i.Name = s; i.TName.Text = s; cfg.Set(P(i, "nome"), s); F<TextBlock>("DrawerTitle").Text = s; var t = line.Tracks.FirstOrDefault(z => z.Key == i.Key); if (t != null) { t.Name = s; seen = -1; } };
-            Pick("Ícone", Picture.KindNames, Array.IndexOf(Picture.Kinds, i.Kind), delegate(int n) { i.Kind = Picture.Kinds[n]; cfg.Set(P(i, "tipo"), i.Kind); i.Pic.Kind = i.Kind; i.Pic.InvalidateVisual(); });
+            Pick("Ícone", Picture.KindNames, Array.IndexOf(Picture.Kinds, i.Kind), delegate(int n) { i.Kind = Picture.Kinds[n]; cfg.Set(P(i, "tipo"), i.Kind); BuildCards(); });
             Switch("Captura rápida (menos atraso; enquanto isso, outros programas não usam este microfone)", cfg.Yes(P(i, "rapida"), i.Kind != "violao"), delegate(bool b) { cfg.Set(P(i, "rapida"), b); if (on && !line.Recording) StartInput(i); }); Switch("Enviar também para o microfone virtual", i.S.Send, delegate(bool b) { Set(i, "enviar", b ? 1 : 0); });
             var del = new Button { Content = "Remover esta entrada", Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Left }; del.SetResourceReference(Control.ForegroundProperty, "Rec"); del.Click += delegate { Remove(i); }; body.Children.Add(del);
 
@@ -289,6 +299,7 @@ namespace ViolaoLimpo
         }
         void Keys(object o, KeyEventArgs e)
         {
+            if (tuner != null) { if (e.Key == Key.Escape) { CloseTuner(); e.Handled = true; } return; }
             if (e.Key == Key.Escape && drawer.Visibility == Visibility.Visible) { CloseDrawer(); e.Handled = true; return; } if (Keyboard.FocusedElement is TextBox || Keyboard.FocusedElement is ComboBox || Keyboard.FocusedElement is ComboBoxItem || drawer.Visibility == Visibility.Visible) return;
             bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0; e.Handled = true; if (e.IsRepeat) return;
             if (e.Key == Key.Space) TogglePlay(); else if (ctrl && e.Key == Key.Z) line.Undo(); else if (ctrl) e.Handled = false; else if (e.Key == Key.R) ToggleRec(); else if (e.Key == Key.S) Split(); else if (e.Key == Key.Delete) Delete(); else if (e.Key == Key.Home) { line.Pos = 0; view.Left = 0; view.InvalidateVisual(); } else e.Handled = false;
@@ -308,7 +319,7 @@ namespace ViolaoLimpo
                 foreach (var b in i.Bleeds.ToArray()) if (b.Value.State == 2) { b.Value.State = 0; cfg.Set(P(i, "vaza." + b.Key), b.Value.Get()); cfg.Save(); i.BleedMsg = "Pronto, filtro aprendido."; } else if (b.Value.State == 3) { b.Value.State = 0; i.BleedMsg = "Não ouvi a outra entrada. Toque mais forte e clique em Aprender de novo."; if (!b.Value.Ready) { i.Bleeds.Remove(b.Key); if (open == i) { string m = i.BleedMsg; ShowInput(i); i.BleedMsg = m; } } Bleeds(); }
                 if (ticks % 8 == 0) { string t = !on ? "Desligado" : i.Error != null ? i.Error : !s.Running ? "Solto para outros programas" : i.Clip > 0 ? "Estourando! Abaixe o volume deste microfone no Windows." : ls == 1 ? (i.Waiting ? "Silêncio por 4 segundos para eu aprender o chiado" : "Aprendendo o chiado...") : !s.Hear ? "Clique no fone para se ouvir" : main == null ? "" : "Ao vivo, " + Delay(s).ToString("0") + " ms de atraso"; if (i.Info.Text != t) { i.Info.Text = t; i.Info.ToolTip = t; } }
             }
-            if (drawerTick != null && ticks % 4 == 0) drawerTick();
+            if (tuner != null) tuner.Tick(); if (drawerTick != null && ticks % 4 == 0) drawerTick();
             bool r = line.Recording, pl = line.Playing; if (line.Version != seen) { seen = line.Version; foreach (var t in line.Tracks) { var i = ins.FirstOrDefault(x => x.Key == t.Key); if (i != null) { t.Icon = i.Kind; } } BuildHeads(); view.InvalidateMeasure(); view.InvalidateVisual(); Bar(); } else if (r && ticks % 3 == 0) view.InvalidateVisual();
             long pos = line.Pos; if (pl || r) { double x = (pos / 48000.0 - view.Left) * view.PxPerSec; if (x > view.ActualWidth * 0.92 || x < 0) { view.Left = Math.Max(0, pos / 48000.0 - view.ActualWidth * 0.1 / view.PxPerSec); view.InvalidateVisual(); Bar(); } } head.Refresh();
             double sec = pos / 48000.0; time.Text = (int)(sec / 60) + ":" + ((int)sec % 60).ToString("00") + "," + (int)(sec * 10 % 10); rec.Content = r ? "■  Parar" : "●  Gravar"; play.Content = pl || r ? "\uE71A" : "\uE768"; F<Button>("Undo").IsEnabled = line.CanUndo && !r; F<Button>("Del").IsEnabled = view.Selected != null && !r;
@@ -319,6 +330,7 @@ namespace ViolaoLimpo
         // ---------- testes ----------
         public void Shot(string path) { W.UpdateLayout(); var r = F<Grid>("Root"); var b = new RenderTargetBitmap((int)(r.ActualWidth * 1.25), (int)(r.ActualHeight * 1.25), 120, 120, PixelFormats.Pbgra32); b.Render(r); var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(b)); using (var f = File.Create(path)) e.Save(f); }
         public string Report() { return status.Text + " | " + string.Join(" | ", ins.Select(i => i.Name + ": " + i.Info.Text + " rapida=" + i.S.Fast + " periodo=" + i.S.Period + " carga=" + (i.S.Load * 100).ToString("0") + "% falhas=" + i.S.Glitch).ToArray()) + (main == null ? "" : " | saida " + (main.Exclusive ? "exclusiva" : "dividida") + " " + main.Period + " atrasos=" + main.Late + " vazios=" + string.Join("/", main.Feeds.Select(f => f.Empty.ToString()).ToArray())) + " | clips=" + line.Clips.Length + " travadas=" + line.Stalls; }
+        public void TestTuner(double hz) { if (hz < 0) { CloseTuner(); return; } testTone = hz; if (tuner == null) OpenTuner(ins[0]); } public string TunerSays() { return tuner == null ? "fechado" : tuner.Report(); }
         public void Focus(bool inside) { background = !inside; ApplyFocus(); } public void TestAdd(string start) { AddInput(mics.First(m => m.Name.StartsWith(start))); } public void TestRec() { ToggleRec(); } public void TestOpen(int n) { if (n < 0) ShowPrefs(); else ShowInput(ins[n]); } public void TestScroll(double y) { ((ScrollViewer)body.Parent).ScrollToVerticalOffset(y); } public void TestClose() { CloseDrawer(); } public void TestSet(string k, string v) { cfg.Set(k, v); Theme(); } public void TestSplit() { line.Pos = line.End / 2; Split(); } public void TestPlay() { line.Pos = 0; TogglePlay(); }
     }
 
@@ -334,7 +346,7 @@ namespace ViolaoLimpo
                 Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.High; var app = new Application(); Action<string> log = delegate(string s) { try { File.AppendAllText(Path.Combine(t < 0 ? here : a[t + 1], t < 0 ? "erros.txt" : "log.txt"), s + "\r\n"); } catch (IOException) { } };
                 app.DispatcherUnhandledException += delegate(object s, DispatcherUnhandledExceptionEventArgs e) { log("ERRO " + DateTime.Now + " " + e.Exception); if (t < 0) MessageBox.Show(e.Exception.Message, "Violão Limpo"); e.Handled = true; };
                 Config c; string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Violão Limpo"); if (t < 0) c = new Config(Path.Combine(here, "config.ini")); else { c = new Config(Path.Combine(a[t + 1], "config.ini")); root = Path.Combine(a[t + 1], "gravacoes"); }
-                var ui = new Ui(c, root, t >= 0); if (t >= 0) { ui.W.WindowStartupLocation = WindowStartupLocation.Manual; ui.W.Left = -20000; ui.W.ShowActivated = false; ui.W.ShowInTaskbar = false; Script(ui, a[t + 1], log); }
+                var ui = new Ui(c, root, t >= 0); if (t >= 0) { ui.W.WindowStartupLocation = WindowStartupLocation.Manual; ui.W.Left = -20000; ui.W.ShowActivated = false; ui.W.ShowInTaskbar = false; if (a.Length > t + 2 && a[t + 2] == "afinador") TunerScript(ui, a[t + 1], log); else Script(ui, a[t + 1], log); }
                 ui.W.Loaded += delegate { ui.W.Dispatcher.BeginInvoke(new Action(ui.PowerOn), DispatcherPriority.ApplicationIdle); }; app.Run(ui.W);
             }
         }
@@ -343,6 +355,16 @@ namespace ViolaoLimpo
             var steps = new List<KeyValuePair<double, Action>>(); Action<double, Action> at = delegate(double s, Action f) { steps.Add(new KeyValuePair<double, Action>(s, f)); }; Func<string, string> png = delegate(string n) { return Path.Combine(dir, n + ".png"); };
             at(2, delegate { ui.TestAdd("Microfone"); }); at(4, delegate { log("com 2 entradas: " + ui.Report()); ui.TestRec(); }); at(7, delegate { ui.Shot(png("gravando")); ui.Focus(false); }); at(9, delegate { log("em outro programa, gravando: " + ui.Report()); ui.Focus(true); }); at(11, delegate { log("de volta: " + ui.Report()); ui.TestRec(); }); at(12, delegate { ui.TestSplit(); });
             at(13, delegate { ui.Shot(png("timeline")); ui.TestPlay(); }); at(14, delegate { log("tocando: " + ui.Report()); ui.TestPlay(); ui.Focus(false); }); at(15.5, delegate { log("em outro programa: " + ui.Report()); ui.TestSet("fundo", "1"); ui.Focus(false); }); at(17, delegate { log("soltar tudo: " + ui.Report()); ui.Focus(true); }); at(18.5, delegate { log("de volta: " + ui.Report()); ui.TestOpen(1); }); at(19.5, delegate { ui.Shot(png("entrada1")); ui.TestScroll(620); }); at(20, delegate { ui.Shot(png("entrada2")); ui.TestOpen(-1); }); at(20.5, delegate { ui.Shot(png("prefs")); ui.TestClose(); ui.TestSet("tema", "escuro"); }); at(21.5, delegate { ui.Shot(png("escuro")); log("fim: " + ui.Report()); ui.W.Close(); });
+            Go(steps, log);
+        }
+        static void TunerScript(Ui ui, string dir, Action<string> log)
+        {
+            var s = new List<KeyValuePair<double, Action>>(); Action<double, Action> at = delegate(double t, Action f) { s.Add(new KeyValuePair<double, Action>(t, f)); }; Func<string, string> png = delegate(string n) { return Path.Combine(dir, n + ".png"); };
+            at(2, delegate { ui.Shot(png("cartao")); ui.TestTuner(0); }); at(4, delegate { log("vazio: " + ui.TunerSays()); ui.Shot(png("vazio")); ui.TestTuner(107.5); }); at(5.5, delegate { log("grave: " + ui.TunerSays()); ui.Shot(png("grave")); ui.TestTuner(148.5); }); at(6.5, delegate { log("aguda: " + ui.TunerSays()); });
+            var hz = new[] { 82.4, 110, 146.8, 196, 246.9, 329.6 }; for (int k = 0; k < 6; k++) { int n = k; at(7 + n, delegate { ui.TestTuner(hz[n]); }); } at(13, delegate { log("afinada: " + ui.TunerSays()); ui.Shot(png("afinada")); ui.TestTuner(0); }); at(15.5, delegate { log("fim: " + ui.TunerSays()); ui.TestSet("tema", "claro"); }); at(16, delegate { ui.Shot(png("claro")); ui.TestTuner(-1); log("fechou: " + ui.TunerSays()); ui.W.Close(); }); Go(s, log);
+        }
+        static void Go(List<KeyValuePair<double, Action>> steps, Action<string> log)
+        {
             var w = Stopwatch.StartNew(); var tm = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) }; tm.Tick += delegate { while (steps.Count > 0 && w.Elapsed.TotalSeconds > steps[0].Key) { var f = steps[0].Value; steps.RemoveAt(0); try { f(); } catch (Exception e) { log("ERRO no roteiro " + e); } } if (steps.Count == 0) tm.Stop(); }; tm.Start();
         }
     }

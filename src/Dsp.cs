@@ -36,6 +36,7 @@ namespace ViolaoLimpo
         double b0 = 1, b1, b2, a1, a2, z1, z2;
         void Set(double B0, double B1, double B2, double A0, double A1, double A2) { b0 = B0 / A0; b1 = B1 / A0; b2 = B2 / A0; a1 = A1 / A0; a2 = A2 / A0; }
         public void HighPass(double f, double q) { double w = W(f), c = Math.Cos(w), al = Math.Sin(w) / (2 * q); Set((1 + c) / 2, -(1 + c), (1 + c) / 2, 1 + al, -2 * c, 1 - al); }
+        public void LowPass(double f, double q) { double w = W(f), c = Math.Cos(w), al = Math.Sin(w) / (2 * q); Set((1 - c) / 2, 1 - c, (1 - c) / 2, 1 + al, -2 * c, 1 - al); }
         public void Notch(double f, double q) { double w = W(f), c = Math.Cos(w), al = Math.Sin(w) / (2 * q); Set(1, -2 * c, 1, 1 + al, -2 * c, 1 - al); }
         public void Peak(double f, double q, double db) { double A = Math.Pow(10, db / 40), w = W(f), c = Math.Cos(w), al = Math.Sin(w) / (2 * q); Set(1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A); }
         public void Shelf(double f, double db, bool high)
@@ -273,6 +274,8 @@ namespace ViolaoLimpo
         readonly Biquad[] hum = new Biquad[10]; float cb = 99, cm = 99, ct = 99;
         readonly Reverb rl = new Reverb(0), rr = new Reverb(23); readonly float[] dl = new float[1024]; int dp;
         double env, gain = 1, lim = 1; int warm;
+        readonly float[] plain = new float[16384]; long pw0; // sem zumbido, mas antes do redutor: e o que o afinador escuta
+        public void CopyPlain(float[] o) { long w = System.Threading.Volatile.Read(ref pw0); for (int i = 0; i < o.Length; i++) o[i] = plain[(w - o.Length + i) & 16383]; }
         readonly float[] clean = new float[4096]; long cw; // ultimas amostras limpas, usadas como referencia pelo filtro de vazamento
         internal void CopyClean(double[] o, int n) { long w = System.Threading.Volatile.Read(ref cw); for (int i = 0; i < n; i++) o[i] = clean[(w - n + i) & 4095]; }
         readonly AllPass d1 = new AllPass(113), d2 = new AllPass(337);
@@ -293,9 +296,9 @@ namespace ViolaoLimpo
             {
                 float v = x[i]; pi = Math.Max(pi, Math.Abs(v)); l[i] = v;
                 double y = hp2.Run(hp1.Run(v + 1e-15)); for (int h = 0; h < hum.Length; h++) y = hum[h].Run(y);
-                x[i] = (float)y;
+                x[i] = (float)y; plain[(pw0 + i) & 16383] = (float)y;
             }
-            Noise.Process(x, n); long q = cw; for (int i = 0; i < n; i++) clean[(q + i) & 4095] = x[i]; System.Threading.Volatile.Write(ref cw, q + n);
+            System.Threading.Volatile.Write(ref pw0, pw0 + n); Noise.Process(x, n); long q = cw; for (int i = 0; i < n; i++) clean[(q + i) & 4095] = x[i]; System.Threading.Volatile.Write(ref cw, q + n);
             double c = Comp / 100, th = -14 - 18 * c, slope = 1 - 1 / (1 + 3 * c), mk = Math.Pow(10, -th * slope * 0.35 / 20);
             float w = Width / 100f * 0.7f, room = Room / 100f;
             for (int i = 0; i < n; i++)

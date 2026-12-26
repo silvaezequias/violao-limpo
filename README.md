@@ -13,6 +13,7 @@ Programa para Windows que tira o chiado do violão (ou de qualquer microfone), d
 - **Filtro de vazamento:** reduz o som do violão que entra no microfone, e vice-versa.
 - **Timeline:** grava em faixas separadas, grava por cima, corta, move, desfaz, importa e exporta WAV.
 - **Timbre:** graves, médios, agudos, compressor, abertura estéreo e reverb.
+- **Afinador** com seis afinações, que acha a corda sozinho e diz se é para apertar ou afrouxar.
 - **Libera a placa de som** quando você vai para outro programa.
 - **Microfone virtual** para Audacity, OBS e outros, usando o [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) (opcional).
 
@@ -28,6 +29,8 @@ O arquivo não é assinado, então o Windows pode mostrar um aviso na primeira v
 Para o microfone não gravar o violão: abra o cartão do microfone, ligue **Não captar o som de: Violão** e toque só o violão por 5 segundos, sem falar. Cantando e tocando ao mesmo tempo, pode sobrar um pouco.
 
 ![Configurações de uma entrada](docs/configuracoes.png)
+
+![Afinador](docs/afinador.png)
 
 | Tecla | Ação |
 | --- | --- |
@@ -47,4 +50,5 @@ Rode `compilar.bat`. Ele usa o compilador C# que já vem no Windows (.NET Framew
 ## Testes
 
 - `tests/testar.sh`: filtros. Precisa de `tests/ruido_raw0.f32` e `ruido_raw1.f32`, gravações da sua própria entrada que o `tests/Probe.cs` gera. Elas não estão no repositório.
+- `tests/afinador.sh`: precisão do afinador.
 - `tests/motor.sh`: gravação e alinhamento das faixas. Precisa do VB-Audio Virtual Cable e de uma entrada cujo nome comece com "Viol".
